@@ -109,6 +109,12 @@ jobs:
           Copy-Item (Join-Path $exe.DirectoryName "*.dll") $package
           # libplist, libusbmuxd and libimobiledevice build to Win32\Release
           Copy-Item "Win32\Release\*.dll" $package
+          # ldid uses GnuWin32's regex 2.7 (regex2.dll), which AltServer-Windows doesn't keep in git
+          Invoke-WebRequest https://downloads.sourceforge.net/project/gnuwin32/regex/2.7/regex-2.7-bin.zip -OutFile "$env:RUNNER_TEMP\regex.zip" -UserAgent "Wget"
+          $hash = (Get-FileHash "$env:RUNNER_TEMP\regex.zip" -Algorithm SHA256).Hash
+          if ($hash -ne "64D7C7F2FC9E121D468E676AF9FA3B074D552AEFB8529221DD4C832BAA186767") { throw "regex-2.7-bin.zip has SHA-256 $hash" }
+          Expand-Archive "$env:RUNNER_TEMP\regex.zip" "$env:RUNNER_TEMP\regex"
+          Copy-Item "$env:RUNNER_TEMP\regex\bin\regex2.dll" $package
           foreach ($dll in "libcrypto-3.dll", "libssl-3.dll", "WinSparkle.dll") {
             if (-not (Test-Path "$package\$dll")) { Copy-Item "Dependencies\Libraries\$dll" $package }
           }
