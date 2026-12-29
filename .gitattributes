@@ -1,2 +1,6 @@
 # Keep CRLF line endings in the upstream patches byte-for-byte
 altserver/patches/** -text
+# Windows files keep Windows line endings, the script WSL runs keeps Linux ones
+windows/*.ps1 text eol=crlf
+*.bat text eol=crlf
+windows/*.sh text eol=lf

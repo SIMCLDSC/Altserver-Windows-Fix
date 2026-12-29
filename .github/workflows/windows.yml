@@ -1,0 +1,63 @@
+name: Windows scripts
+
+# Checks the files that run AltServer for Linux on Windows (windows/README.md): the PowerShell scripts parse and read
+# usbipd's and wsl's output in Windows PowerShell 5.1 and PowerShell 7, and wsl-setup.sh sets up Ubuntu as it would
+# inside WSL. It can't attach a phone or start WSL, so test that on a real PC.
+
+on:
+  push:
+    branches: [rewrite]
+    paths:
+      - "windows/**"
+      - "*.bat"
+      - ".github/workflows/windows.yml"
+  pull_request:
+    paths:
+      - "windows/**"
+      - "*.bat"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: .\windows\tests\test-scripts.ps1
+
+      - name: PowerShell 7
+        shell: pwsh
+        run: .\windows\tests\test-scripts.ps1
+
+      - name: Line endings Windows needs
+        shell: pwsh
+        run: |
+          foreach ($file in @(Get-ChildItem windows -Filter *.ps1 -Recurse) + @(Get-ChildItem -Filter *.bat)) {
+            $text = [IO.File]::ReadAllText($file.FullName)
+            if ($text -match "[^`r]`n") { throw "$($file.Name) has Linux line endings" }
+          }
+
+  wsl-setup:
+    # The same Ubuntu WSL installs by default
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shell check
+        run: shellcheck windows/wsl-setup.sh
+
+      - name: Set up as inside WSL
+        run: |
+          bash windows/wsl-setup.sh
+          test -f ~/AltServer-Linux/main.py
+          python3 -m py_compile ~/AltServer-Linux/main.py
+          python3 -c "import requests"
+          command -v usbmuxd idevice_id ideviceinfo lsusb
+          # Running it again updates the copy instead of failing
+          bash windows/wsl-setup.sh
