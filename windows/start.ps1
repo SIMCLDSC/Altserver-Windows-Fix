@@ -59,6 +59,26 @@ try {
         $firstAttach = & $usbipd attach --wsl --busid $busId 2>&1
         $firstExit = $LASTEXITCODE
         $ErrorActionPreference = "Stop"
+        if ($firstExit -ne 0 -and ($firstAttach -join " ") -match "used by Windows|--force") {
+            # Apple Mobile Device Service (iTunes) holds the phone. A forced share gives it to WSL instead; iTunes and
+            # the official AltServer then don't see it until 'usbipd unbind --busid <port>'.
+            Write-Host ""
+            Write-Host "Windows (Apple Mobile Device Service, from iTunes) is holding the phone, so WSL can't have it."
+            Write-Host "A forced share gives the phone to WSL. iTunes won't see it until you run 'usbipd unbind --busid $busId' as administrator."
+            $answer = Read-Host "Force-share the phone with WSL? Windows asks to allow usbipd [y/N]"
+            if ($answer -match '^(y|yes)$') {
+                $exitCode = Invoke-Elevated -FilePath $usbipd -ArgumentList @("bind", "--force", "--busid", $busId)
+                if ($exitCode -ne 0) { Write-Warning "usbipd bind --force failed (exit code $exitCode)." }
+                else {
+                    Write-Host "Unplug the phone and plug it back in now, then press Enter."
+                    [void](Read-Host)
+                    $ErrorActionPreference = "Continue"
+                    $firstAttach = & $usbipd attach --wsl --busid $busId 2>&1
+                    $firstExit = $LASTEXITCODE
+                    $ErrorActionPreference = "Stop"
+                }
+            }
+        }
         if ($firstExit -ne 0) {
             Write-Warning "usbipd couldn't attach the phone to WSL (exit code $firstExit). What it said:"
             $firstAttach | ForEach-Object { Write-Host "  $_" }

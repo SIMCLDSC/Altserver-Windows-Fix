@@ -65,6 +65,10 @@ press `w` instead of `t` to refresh over Wi-Fi, as described in the main [README
 
 ## Troubleshooting
 
+**"Device busy" or "used by Windows".** Apple Mobile Device Service (from iTunes) holds the phone. Start AltServer
+offers to force-share it (`usbipd bind --force --busid <BUSID>`, as administrator). While it's force-shared, iTunes
+and the official AltServer don't see the phone; `usbipd unbind --busid <BUSID>` as administrator gives it back.
+
 **The phone isn't found.** Unlock it and try another cable or port. In PowerShell, `usbipd list` should show
 `05ac:12..  Apple Mobile Device USB ...`. If sharing fails because another program holds the phone, run
 `usbipd bind --force --busid <BUSID>` in an administrator PowerShell window (it uses the BUSID from `usbipd list`),
