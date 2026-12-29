@@ -15,10 +15,30 @@ fi
 echo
 echo "Installing the Linux packages AltServer needs. Ubuntu asks for the password you made for it."
 sudo apt-get update
-# The same packages as README.md's Ubuntu / Debian step, plus usbutils (lsusb) to check that the phone arrived
-sudo apt-get install -y python3 python3-requests curl git usbmuxd \
-    libimobiledevice6 libimobiledevice-utils avahi-daemon \
-    libavahi-compat-libdnssd-dev usbutils
+
+# Some library packages have different names in different Ubuntu releases (Ubuntu 26.04 renamed libimobiledevice6
+# to libimobiledevice-1.0-6), so this takes the first name of each group that the release has.
+first_available() {
+    local name
+    for name in "$@"; do
+        if [ -n "$(apt-cache policy "$name" 2>/dev/null | awk '/Candidate:/ && $2 != "(none)" {print $2}')" ]; then
+            echo "$name"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# The same packages as README.md's Ubuntu / Debian step, plus usbutils (lsusb) to check that the phone arrived.
+# libimobiledevice-utils brings the libimobiledevice library itself, whatever it's called.
+packages=(python3 python3-requests curl git usbmuxd libimobiledevice-utils avahi-daemon usbutils)
+# AltServer's Wi-Fi announcements need Avahi's DNS-SD compatibility library
+if dnssd=$(first_available libavahi-compat-libdnssd1 libavahi-compat-libdnssd-dev); then
+    packages+=("$dnssd")
+else
+    echo "This Ubuntu release has no Avahi DNS-SD compatibility library. Skipping it; Wi-Fi mode may not work."
+fi
+sudo apt-get install -y "${packages[@]}"
 
 # AltServer announces itself to AltStore with Avahi, which systemd starts. WSL turns systemd on for new Ubuntu
 # installs, but not for older ones.
