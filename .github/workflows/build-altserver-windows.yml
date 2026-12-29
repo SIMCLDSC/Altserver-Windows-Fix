@@ -112,7 +112,10 @@ jobs:
           }
           Copy-Item "$env:VCPKG_ROOT\installed\x86-windows\bin\*.dll" $package -ErrorAction SilentlyContinue
           Copy-Item "$env:GITHUB_WORKSPACE\windows-native\README.md" "$package\README.md"
-          Copy-Item LICENSE "$package\LICENSE.txt"
+          # The 1.7.5 branch has no LICENSE file; AltServer for Windows is AGPL-3.0 (LICENSE on its master branch)
+          git -C . fetch -q --depth 1 https://github.com/rileytestut/AltServer-Windows master
+          git -C . show FETCH_HEAD:LICENSE > "$package\LICENSE.txt"
+          if ($LASTEXITCODE -ne 0) { throw "couldn't get AltServer-Windows' LICENSE" }
           Get-ChildItem $package | Format-Table Name, Length
           Compress-Archive -Path $package -DestinationPath "$env:GITHUB_WORKSPACE\AltServer-Windows-community.zip"
 
