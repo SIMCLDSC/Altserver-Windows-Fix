@@ -1,0 +1,119 @@
+name: Build AltServer for Windows
+
+# Builds rileytestut/AltServer-Windows 1.7.5 (the newest published source) with windows-native/patches: Xcode named in
+# Apple sign-in requests, without which Apple answers -20970 since 25 December 2026, and no official auto-update.
+# See windows-native/README.md.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [rewrite]
+    paths:
+      - "windows-native/**"
+      - ".github/workflows/build-altserver-windows.yml"
+  push:
+    branches: [rewrite]
+    paths:
+      - "windows-native/**"
+      - ".github/workflows/build-altserver-windows.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # Visual Studio 2022 with the v143 toolset and Clang (ldid builds with clang-cl)
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get and patch AltServer for Windows
+        run: .\windows-native\prepare.ps1 -Destination "$env:RUNNER_TEMP\AltServer-Windows"
+
+      - name: Install libraries with vcpkg (x86)
+        run: |
+          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe"
+          & $vcpkg install --triplet x86-windows cpprestsdk openssl libiconv zlib dirent getopt
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install failed" }
+          & $vcpkg integrate install
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg integrate install failed" }
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Build the Bonjour stub (dns_sd.h and dnssd.lib)
+        run: |
+          # AltServer looks for the Bonjour SDK in its default folder
+          $sdk = "C:\Program Files\Bonjour SDK"
+          New-Item -ItemType Directory -Force "$sdk\Include", "$sdk\Lib\Win32" | Out-Null
+          Copy-Item windows-native\bonjour\dns_sd.h "$sdk\Include\"
+          Push-Location windows-native\bonjour
+          cl /nologo /c /O2 /W3 dnssd_stub.c
+          if ($LASTEXITCODE -ne 0) { throw "cl failed" }
+          lib /nologo /OUT:"$sdk\Lib\Win32\dnssd.lib" dnssd_stub.obj
+          if ($LASTEXITCODE -ne 0) { throw "lib failed" }
+          Pop-Location
+
+      - name: Build
+        working-directory: ${{ runner.temp }}\AltServer-Windows
+        run: |
+          msbuild AltServer.sln -t:AltServer -m -p:Configuration=Release -p:Platform=x86 -v:minimal -nologo
+          if ($LASTEXITCODE -ne 0) { throw "msbuild failed" }
+
+      - name: Check and package
+        working-directory: ${{ runner.temp }}\AltServer-Windows
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter AltServer.exe | Where-Object FullName -match '\\Release\\' | Select-Object -First 1
+          if (-not $exe) { throw "AltServer.exe wasn't built" }
+          Write-Host "Built $($exe.FullName)"
+
+          # The fix and the update switch are in the binary (wide strings)
+          $bytes = [IO.File]::ReadAllBytes($exe.FullName)
+          $text = [Text.Encoding]::Unicode.GetString($bytes) + [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1)
+          foreach ($needle in "X-Apple-Client-App-Name", "com.apple.dt.Xcode", "This community build of AltServer") {
+            if (-not $text.Contains($needle)) { throw "AltServer.exe doesn't contain '$needle'" }
+          }
+
+          $package = "$env:RUNNER_TEMP\package\AltServer"
+          New-Item -ItemType Directory -Force $package | Out-Null
+          Copy-Item $exe.FullName $package
+          Copy-Item (Join-Path $exe.DirectoryName "*.dll") $package
+          foreach ($dll in "libcrypto-3.dll", "libssl-3.dll", "WinSparkle.dll") {
+            if (-not (Test-Path "$package\$dll")) { Copy-Item "Dependencies\Libraries\$dll" $package }
+          }
+          Copy-Item "$env:VCPKG_INSTALLATION_ROOT\installed\x86-windows\bin\*.dll" $package -ErrorAction SilentlyContinue
+          Copy-Item "$env:GITHUB_WORKSPACE\windows-native\README.md" "$package\README.md"
+          Copy-Item LICENSE "$package\LICENSE.txt"
+          Get-ChildItem $package | Format-Table Name, Length
+          Compress-Archive -Path $package -DestinationPath "$env:GITHUB_WORKSPACE\AltServer-Windows-community.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AltServer-Windows-community
+          path: AltServer-Windows-community.zip
+
+      # Only builds from rewrite are published, never pull request builds
+      - name: Publish
+        if: github.event_name == 'push' && github.ref == 'refs/heads/rewrite'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: altserver-windows-community
+          name: AltServer for Windows, community build with the -20970 fix
+          target_commitish: ${{ github.sha }}
+          body: |
+            AltServer for Windows 1.7.5 (the newest published source) with Xcode named in Apple sign-in requests,
+            which Apple has required since 25 December 2026 (otherwise -20970). Not signed and not made by AltStore.
+            See windows-native/README.md for what it lacks compared with the official 1.8.7 and how to use it.
+
+            Source commit: ${{ github.sha }}
+            Build run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          files: AltServer-Windows-community.zip
+          overwrite_files: true
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true

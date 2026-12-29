@@ -1,0 +1,69 @@
+From 1750b6cc6550cb73b743276e05d20045c41697c0 Mon Sep 17 00:00:00 2001
+From: IStoleThis <37704759+IStoleThis@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 07:34:05 +0000
+Subject: [PATCH 1/2] Name Xcode in Apple sign-in requests (fixes -20970)
+
+Since 25 and 26 December 2026 Apple answers GrandSlam sign-ins that don't name the app they
+are for with -20970 ("Your account information was entered incorrectly"), before it checks
+the password (altstoreio/AltStore#1924). Like rileytestut/AltSign#68 and the Linux fork's
+patches 0008 and 0009:
+
+- "capp": "Xcode" in the client data (cpd) of init, complete and apptokens
+- X-Apple-Client-App-Name: Xcode and X-Apple-I-Client-Bundle-Id: com.apple.dt.Xcode in the
+  GrandSlam request headers
+- the same two headers in the two-factor requests (trusted device and SMS), which carry no cpd
+---
+ AltSign/AppleAPI+Authentication.cpp | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/AltSign/AppleAPI+Authentication.cpp b/AltSign/AppleAPI+Authentication.cpp
+index 1dd42f7..6887dba 100755
+--- a/AltSign/AppleAPI+Authentication.cpp
++++ b/AltSign/AppleAPI+Authentication.cpp
+@@ -246,6 +246,7 @@ pplx::task<std::pair<std::shared_ptr<Account>, std::shared_ptr<AppleAPISession>>
+ 
+ 	std::map<std::string, plist_t> clientDictionary = {
+ 		{ "bootstrap", plist_new_bool(true) },
++		{ "capp", plist_new_string("Xcode") }, // The app the sign-in is for: Apple answers -20970 without it since 25 December 2026
+ 		{ "icscrec", plist_new_bool(true) },
+ 		{ "loc", plist_new_string(anisetteData->locale().c_str()) },
+ 		{ "pbe", plist_new_bool(false) },
+@@ -384,6 +385,7 @@ pplx::task<std::pair<std::shared_ptr<Account>, std::shared_ptr<AppleAPISession>>
+ 
+ 		std::map<std::string, plist_t> clientDictionary = {
+ 		{ "bootstrap", plist_new_bool(true) },
++		{ "capp", plist_new_string("Xcode") }, // The app the sign-in is for: Apple answers -20970 without it since 25 December 2026
+ 		{ "icscrec", plist_new_bool(true) },
+ 		{ "loc", plist_new_string(anisetteData->locale().c_str()) },
+ 		{ "pbe", plist_new_bool(false) },
+@@ -637,6 +639,7 @@ pplx::task<std::pair<std::shared_ptr<Account>, std::shared_ptr<AppleAPISession>>
+ 
+ 					std::map<std::string, plist_t> clientDictionary = {
+ 					{ "bootstrap", plist_new_bool(true) },
++					{ "capp", plist_new_string("Xcode") }, // The app the sign-in is for: Apple answers -20970 without it since 25 December 2026
+ 					{ "icscrec", plist_new_bool(true) },
+ 					{ "loc", plist_new_string(anisetteData->locale().c_str()) },
+ 					{ "pbe", plist_new_bool(false) },
+@@ -1015,6 +1018,9 @@ pplx::task<plist_t> AppleAPI::SendAuthenticationRequest(std::map<std::string, pl
+ 	std::map<utility::string_t, utility::string_t> headers = {
+ 		{L"Content-Type", L"text/x-xml-plist"},
+ 		{L"X-Mme-Client-Info", WideStringFromString(anisetteData->deviceDescription())},
++		// The app the sign-in is for (rileytestut/AltSign#68). Apple answers -20970 without it since 25 December 2026.
++		{L"X-Apple-Client-App-Name", L"Xcode"},
++		{L"X-Apple-I-Client-Bundle-Id", L"com.apple.dt.Xcode"},
+ 		{L"Accept", L"*/*"},
+ 		{L"User-Agent", L"akd/1.0 CFNetwork/978.0.7 Darwin/18.7.0"}
+ 	};
+@@ -1189,6 +1195,9 @@ web::http::http_request AppleAPI::MakeTwoFactorCodeRequest(
+ 		{L"User-Agent", L"Xcode"},
+ 		{L"X-Apple-App-Info", L"com.apple.gs.xcode.auth"},
+ 		{L"X-Xcode-Version", L"11.2 (11B41)"},
++		// The app the code is for, as in the password steps (Sidelight 1.4.3 and isideload send it here too)
++		{L"X-Apple-Client-App-Name", L"Xcode"},
++		{L"X-Apple-I-Client-Bundle-Id", L"com.apple.dt.Xcode"},
+ 
+ 		{L"X-Apple-Identity-Token", encodedIdentityToken},
+ 		{L"X-Apple-I-MD-M", WideStringFromString(anisetteData->machineID()) },
+-- 
+2.43.0
+

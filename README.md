@@ -15,9 +15,15 @@ This repository is a community-maintained fork of [powenn/AltServer-Linux-PyScri
 
 ## On Windows
 
-The official AltServer for Windows fails to sign in with `-20970` since 26 December 2026. You can run this project
-on Windows instead, inside WSL 2, with the same fix: double-click `Setup AltServer for Windows.bat`, then
-`Start AltServer.bat`. See [windows/README.md](windows/README.md) for the steps. The rest of this guide is for Linux.
+The official AltServer for Windows fails to sign in with `-20970` since 26 December 2026. There are two ways to get
+the fix on Windows:
+
+- **This project in WSL 2** (recommended for now): double-click `Setup AltServer for Windows.bat`, then
+  `Start AltServer.bat`. See [windows/README.md](windows/README.md).
+- **A native AltServer for Windows** (experimental), built from AltStore's published 1.7.5 source with the fix. See
+  [windows-native/README.md](windows-native/README.md).
+
+The rest of this guide is for Linux.
 
 ## Before you begin
 

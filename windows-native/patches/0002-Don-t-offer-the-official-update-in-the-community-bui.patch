@@ -1,0 +1,66 @@
+From 18201e963c271d7c6b5e4e222d5d5a3d485aa187 Mon Sep 17 00:00:00 2001
+From: IStoleThis <37704759+IStoleThis@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 07:34:06 +0000
+Subject: [PATCH 2/2] Don't offer the official update in the community build
+
+The official update (AltServer 1.8.7) doesn't have the -20970 fix, so WinSparkle would replace
+this build with one that can't sign in. Check for Updates now says where community builds are.
+---
+ AltServer/AltServerApp.cpp | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/AltServer/AltServerApp.cpp b/AltServer/AltServerApp.cpp
+index b705f33..087597d 100755
+--- a/AltServer/AltServerApp.cpp
++++ b/AltServer/AltServerApp.cpp
+@@ -6,6 +6,9 @@
+ //  Copyright (c) 2019 Riley Testut. All rights reserved.
+ //
+ 
++// Set by the community build (IStoleThis/Testing windows-native)
++#define ALTSERVER_COMMUNITY_BUILD 1
++
+ #include "AltServerApp.h"
+ #include <windows.h>
+ #include <windowsx.h>
+@@ -431,6 +434,10 @@ void AltServerApp::Start(HWND windowHandle, HINSTANCE instanceHandle)
+ 	_windowHandle = windowHandle;
+ 	_instanceHandle = instanceHandle;
+ 
++#if ALTSERVER_COMMUNITY_BUILD
++	// Community build with the -20970 sign-in fix: the official update would replace it with AltServer 1.8.7,
++	// which doesn't have the fix, so it doesn't check for updates.
++#else
+ #if STAGING
+ 	win_sparkle_set_appcast_url("https://altstore.io/altserver/sparkle-windows-staging.xml");
+ #else
+@@ -438,6 +445,7 @@ void AltServerApp::Start(HWND windowHandle, HINSTANCE instanceHandle)
+ #endif
+ 
+ 	win_sparkle_init();
++#endif
+ 
+ 	bool didLaunch = GetRegistryBoolValue(DID_LAUNCH_KEY);
+ 	if (!didLaunch)
+@@ -500,12 +508,18 @@ void AltServerApp::Start(HWND windowHandle, HINSTANCE instanceHandle)
+ 
+ void AltServerApp::Stop()
+ {
++#if !ALTSERVER_COMMUNITY_BUILD
+ 	win_sparkle_cleanup();
++#endif
+ }
+ 
+ void AltServerApp::CheckForUpdates()
+ {
++#if ALTSERVER_COMMUNITY_BUILD
++	MessageBoxW(NULL, L"This community build of AltServer has the fix for Apple's -20970 sign-in error and doesn't update itself. Check github.com/IStoleThis/Testing for new builds.", L"AltServer", MB_OK | MB_ICONINFORMATION);
++#else
+ 	win_sparkle_check_update_with_ui();
++#endif
+ }
+ 
+ pplx::task<std::shared_ptr<Application>> AltServerApp::InstallApplication(std::optional<std::string> filepath, std::shared_ptr<Device> installDevice, std::string appleID, std::string password)
+-- 
+2.43.0
+

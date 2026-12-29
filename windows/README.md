@@ -6,7 +6,8 @@ AltServer for Windows (1.8.7) doesn't name one, so sideloading fails with:
 > Your account information was entered incorrectly. (-20970)
 
 ([altstoreio/AltStore#1924](https://github.com/altstoreio/AltStore/issues/1924)). There's no fixed official build
-yet, and AltServer for Windows is only open source up to 1.7.5, so it can't be patched and rebuilt as it is today.
+yet. AltServer for Windows is only open source up to 1.7.5; an experimental native build of that source with the
+fix is in [windows-native/](../windows-native/README.md).
 
 AltServer for Linux has the fix: the patched AltServer (patches `0008` and `0009` in
 [`altserver/`](../altserver/README.md) name Xcode in every sign-in request), new anisette identities with the serial

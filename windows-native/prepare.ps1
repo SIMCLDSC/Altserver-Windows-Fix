@@ -1,0 +1,74 @@
+<#
+.SYNOPSIS
+    Gets AltServer for Windows 1.7.5 and applies this repository's patches, ready to build.
+
+.DESCRIPTION
+    Used by .github/workflows/build-altserver-windows.yml, and by anyone who builds it themselves (see README.md).
+    It clones rileytestut/AltServer-Windows at the commit in versions.env, applies patches/*.patch, gets the
+    libimobiledevice sources libimobiledevice-vs builds from, and makes the projects buildable with Visual Studio
+    2022: the v143 toolset in place of v142 and v145, and vcpkg's packages in place of paths on Riley's PC.
+
+.PARAMETER Destination
+    An empty or missing folder.
+#>
+param(
+    [Parameter(Mandatory = $true)][string]$Destination
+)
+
+$ErrorActionPreference = "Stop"
+$here = $PSScriptRoot
+
+$versions = @{}
+foreach ($line in Get-Content (Join-Path $here "versions.env")) {
+    if ($line -match '^\s*([A-Z_]+)=(\S+)\s*$') { $versions[$Matches[1]] = $Matches[2] }
+}
+$commit = $versions["ALTSERVER_WINDOWS_COMMIT"]
+if (-not $commit) { throw "versions.env has no ALTSERVER_WINDOWS_COMMIT" }
+
+if ((Test-Path $Destination) -and (Get-ChildItem $Destination -Force | Select-Object -First 1)) {
+    throw "$Destination is not empty"
+}
+
+function Invoke-Git {
+    & git @args
+    if ($LASTEXITCODE -ne 0) { throw "git $args failed (exit code $LASTEXITCODE)" }
+}
+
+# Keep the sources' line endings exactly, so the patches (CRLF, from AltServer-Windows) apply
+Invoke-Git -c core.autocrlf=false init -q $Destination
+Push-Location $Destination
+try {
+    Invoke-Git config core.autocrlf false
+    Invoke-Git fetch -q --depth 1 https://github.com/rileytestut/AltServer-Windows $commit
+    Invoke-Git -c advice.detachedHead=false checkout -q FETCH_HEAD
+    Invoke-Git submodule update -q --init --recursive
+
+    foreach ($patch in Get-ChildItem (Join-Path $here "patches") -Filter *.patch | Sort-Object Name) {
+        Write-Host "Applying $($patch.Name)"
+        Invoke-Git apply --whitespace=nowarn $patch.FullName
+    }
+
+    # The libimobiledevice sources (libimobiledevice-win32's msvc branches) that libimobiledevice-vs builds
+    Push-Location "Dependencies\libimobiledevice-vs"
+    try {
+        foreach ($repository in "libplist", "libusbmuxd", "libimobiledevice") {
+            Invoke-Git clone -q --depth 1 --single-branch --branch msvc/master "https://github.com/libimobiledevice-win32/$repository"
+            Write-Host "$repository at $(& git -C $repository rev-parse HEAD)"
+        }
+    }
+    finally { Pop-Location }
+
+    foreach ($project in Get-ChildItem -Recurse -Filter *.vcxproj) {
+        $text = [IO.File]::ReadAllText($project.FullName)
+        $changed = $text -replace '<PlatformToolset>v14[0-25]</PlatformToolset>', '<PlatformToolset>v143</PlatformToolset>'
+        # Riley's own vcpkg folder; vcpkg's MSBuild integration adds the packages instead
+        $changed = $changed -replace 'C:\\Users\\User\\Documents\\vcpkg\\packages\\cpprestsdk_x86-windows\\lib;', ''
+        if ($changed -ne $text) {
+            [IO.File]::WriteAllText($project.FullName, $changed)
+            Write-Host "Adjusted $($project.Name) for Visual Studio 2022"
+        }
+    }
+}
+finally { Pop-Location }
+
+Write-Host "AltServer for Windows with the community patches is ready in $Destination"
