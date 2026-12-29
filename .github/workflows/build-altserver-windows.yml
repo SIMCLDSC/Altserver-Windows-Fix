@@ -12,7 +12,8 @@ on:
       - "windows-native/**"
       - ".github/workflows/build-altserver-windows.yml"
   push:
-    branches: [rewrite]
+    # windows-native too, so the branch builds before it's merged
+    branches: [rewrite, windows-native]
     paths:
       - "windows-native/**"
       - ".github/workflows/build-altserver-windows.yml"

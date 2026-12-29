@@ -6,7 +6,8 @@ name: Windows scripts
 
 on:
   push:
-    branches: [rewrite]
+    # windows-native too, so the branch builds before it's merged
+    branches: [rewrite, windows-native]
     paths:
       - "windows/**"
       - "*.bat"
