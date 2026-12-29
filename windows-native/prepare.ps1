@@ -69,6 +69,12 @@ try {
         }
     }
 
+    # Dependencies\Libraries holds OpenSSL 1.1 import libraries, which ldid would link against with OpenSSL 3's headers.
+    # Riley's PC found OpenSSL 3 first; here vcpkg's OpenSSL 3 takes their place.
+    foreach ($library in "libcrypto.lib", "libssl.lib", "libeay32.lib", "ssleay32.lib") {
+        Remove-Item "Dependencies\Libraries\$library" -ErrorAction SilentlyContinue
+    }
+
     # Resource.rc points at icons on Riley's PC; use the copies in the repository (paths relative to AltServer\)
     $rc = "AltServer\Resource.rc"
     $reader = New-Object IO.StreamReader((Resolve-Path $rc).Path, $true)
