@@ -69,8 +69,17 @@ jobs:
       - name: Build
         working-directory: ${{ runner.temp }}\AltServer-Windows
         run: |
-          msbuild AltServer.sln -t:AltServer -m -p:Configuration=Release -p:Platform=x86 -v:minimal -nologo
-          if ($LASTEXITCODE -ne 0) { throw "msbuild failed" }
+          # AltServer's code and libimobiledevice still use OpenSSL 1.1 functions, which OpenSSL 3 marks deprecated and
+          # the projects' SDL checks turn into errors. They still work in OpenSSL 3.
+          $env:CL = "/DOPENSSL_SUPPRESS_DEPRECATED"
+          $env:_CL_ = "/wd4996"
+          # The libimobiledevice libraries link against each other but don't say so in the solution, so build them in
+          # order before AltServer
+          foreach ($target in "plist", "usbmuxd", "imobiledevice", "AltServer") {
+            Write-Host "== $target"
+            msbuild AltServer.sln -t:$target -m -p:Configuration=Release -p:Platform=x86 -v:minimal -nologo
+            if ($LASTEXITCODE -ne 0) { throw "msbuild $target failed" }
+          }
 
       - name: Check and package
         working-directory: ${{ runner.temp }}\AltServer-Windows
