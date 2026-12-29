@@ -37,11 +37,17 @@ jobs:
 
       - name: Install libraries with vcpkg (x86)
         run: |
-          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe"
-          & $vcpkg install --triplet x86-windows cpprestsdk openssl libiconv zlib dirent getopt
+          # vcpkg dropped cpprestsdk (AltSign's HTTP library) on 2 June 2026, so this uses the last release that has it
+          git clone -q https://github.com/microsoft/vcpkg "$env:RUNNER_TEMP\vcpkg"
+          git -C "$env:RUNNER_TEMP\vcpkg" -c advice.detachedHead=false checkout -q 2026.05.25
+          & "$env:RUNNER_TEMP\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { throw "bootstrap-vcpkg failed" }
+          $vcpkg = "$env:RUNNER_TEMP\vcpkg\vcpkg.exe"
+          & $vcpkg install --classic --triplet x86-windows cpprestsdk openssl libiconv zlib dirent getopt
           if ($LASTEXITCODE -ne 0) { throw "vcpkg install failed" }
           & $vcpkg integrate install
           if ($LASTEXITCODE -ne 0) { throw "vcpkg integrate install failed" }
+          "VCPKG_ROOT=$env:RUNNER_TEMP\vcpkg" >> $env:GITHUB_ENV
 
       - uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -87,7 +93,7 @@ jobs:
           foreach ($dll in "libcrypto-3.dll", "libssl-3.dll", "WinSparkle.dll") {
             if (-not (Test-Path "$package\$dll")) { Copy-Item "Dependencies\Libraries\$dll" $package }
           }
-          Copy-Item "$env:VCPKG_INSTALLATION_ROOT\installed\x86-windows\bin\*.dll" $package -ErrorAction SilentlyContinue
+          Copy-Item "$env:VCPKG_ROOT\installed\x86-windows\bin\*.dll" $package -ErrorAction SilentlyContinue
           Copy-Item "$env:GITHUB_WORKSPACE\windows-native\README.md" "$package\README.md"
           Copy-Item LICENSE "$package\LICENSE.txt"
           Get-ChildItem $package | Format-Table Name, Length

@@ -67,6 +67,7 @@ On Windows with Visual Studio 2022 (Desktop development with C++, plus C++ Clang
 
 ```powershell
 .\windows-native\prepare.ps1 -Destination C:\src\AltServer-Windows
+# vcpkg 2026.05.25 or older: later releases dropped cpprestsdk
 vcpkg install --triplet x86-windows cpprestsdk openssl libiconv zlib dirent getopt
 vcpkg integrate install
 # In a "x86 Native Tools Command Prompt for VS 2022", build the Bonjour stub as the workflow does, then:
