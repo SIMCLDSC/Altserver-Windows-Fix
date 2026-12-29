@@ -35,8 +35,16 @@ jobs:
       - name: Get and patch AltServer for Windows
         run: .\windows-native\prepare.ps1 -Destination "$env:RUNNER_TEMP\AltServer-Windows"
 
+      - name: Cache built vcpkg libraries
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\vcpkg-cache
+          key: vcpkg-2026.05.25-x86-windows-cpprestsdk-openssl-v1
+
       - name: Install libraries with vcpkg (x86)
         run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\vcpkg-cache" | Out-Null
+          $env:VCPKG_DEFAULT_BINARY_CACHE = "$env:RUNNER_TEMP\vcpkg-cache"
           # vcpkg dropped cpprestsdk (AltSign's HTTP library) on 2 June 2026, so this uses the last release that has it
           git clone -q https://github.com/microsoft/vcpkg "$env:RUNNER_TEMP\vcpkg"
           git -C "$env:RUNNER_TEMP\vcpkg" -c advice.detachedHead=false checkout -q 2026.05.25

@@ -68,6 +68,15 @@ try {
             Write-Host "Adjusted $($project.Name) for Visual Studio 2022"
         }
     }
+
+    # Resource.rc points at icons on Riley's PC; use the copies in the repository (paths relative to AltServer\)
+    $rc = "AltServer\Resource.rc"
+    $reader = New-Object IO.StreamReader((Resolve-Path $rc).Path, $true)
+    $text = $reader.ReadToEnd(); $encoding = $reader.CurrentEncoding; $reader.Close()
+    $text = $text.Replace('C:\\Users\\Riley\\OneDrive\\Developer\\AltServer\\Resources\\Icon.ico', '..\\Resources\\Icon.ico')
+    $text = $text.Replace('C:\\Users\\Riley\\OneDrive\\Developer\\menubaricon_dark.ico', 'MenuBarIcon.ico')
+    if ($text.Contains('C:\\Users\\Riley')) { throw "Resource.rc still points at files on Riley's PC" }
+    [IO.File]::WriteAllText((Resolve-Path $rc).Path, $text, $encoding)
 }
 finally { Pop-Location }
 
