@@ -54,6 +54,16 @@ try {
             }
         }
 
+        # One attach first, in this window, so that a failure shows usbipd's reason instead of only "Failed to attach"
+        $ErrorActionPreference = "Continue"
+        $firstAttach = & $usbipd attach --wsl --busid $busId 2>&1
+        $firstExit = $LASTEXITCODE
+        $ErrorActionPreference = "Stop"
+        if ($firstExit -ne 0) {
+            Write-Warning "usbipd couldn't attach the phone to WSL (exit code $firstExit). What it said:"
+            $firstAttach | ForEach-Object { Write-Host "  $_" }
+        }
+
         # --auto-attach attaches it again when the phone reconnects (after Trust, a restart or a new cable)
         $attach = Start-Process -FilePath $usbipd -ArgumentList @("attach", "--wsl", "--busid", $device.BusId, "--auto-attach") `
             -WindowStyle Minimized -PassThru
