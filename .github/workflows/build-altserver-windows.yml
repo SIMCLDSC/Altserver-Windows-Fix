@@ -107,6 +107,8 @@ jobs:
           New-Item -ItemType Directory -Force $package | Out-Null
           Copy-Item $exe.FullName $package
           Copy-Item (Join-Path $exe.DirectoryName "*.dll") $package
+          # libplist, libusbmuxd and libimobiledevice build to Win32\Release
+          Copy-Item "Win32\Release\*.dll" $package
           foreach ($dll in "libcrypto-3.dll", "libssl-3.dll", "WinSparkle.dll") {
             if (-not (Test-Path "$package\$dll")) { Copy-Item "Dependencies\Libraries\$dll" $package }
           }
@@ -117,6 +119,21 @@ jobs:
           git -C . show FETCH_HEAD:LICENSE > "$package\LICENSE.txt"
           if ($LASTEXITCODE -ne 0) { throw "couldn't get AltServer-Windows' LICENSE" }
           Get-ChildItem $package | Format-Table Name, Length
+
+          # Every DLL AltServer.exe and its DLLs load must be in the zip or come with Windows, iTunes or iCloud
+          $missing = @()
+          foreach ($binary in Get-ChildItem $package -Include *.exe, *.dll -Recurse) {
+            foreach ($line in (dumpbin /nologo /dependents $binary.FullName)) {
+              if ($line -match '^\s+(\S+\.dll)\s*$') {
+                $dll = $Matches[1]
+                if (Test-Path "$package\$dll") { continue }
+                if (Test-Path "$env:WINDIR\SysWOW64\$dll") { continue }
+                if ($dll -match '^(api-ms-|ext-ms-|vcruntime|msvcp|ucrtbase|concrt|dnssd)') { continue }
+                $missing += "$($binary.Name) needs $dll"
+              }
+            }
+          }
+          if ($missing) { $missing | Sort-Object -Unique | ForEach-Object { Write-Host $_ }; throw "The package is missing DLLs" }
           Compress-Archive -Path $package -DestinationPath "$env:GITHUB_WORKSPACE\AltServer-Windows-community.zip"
 
       - uses: actions/upload-artifact@v4
